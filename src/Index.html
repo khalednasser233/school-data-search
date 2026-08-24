@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      direction: rtl;
+      background: #f2f4f7;
+      margin: 0;
+      padding: 16px;
+      color: #1f2937;
+    }
+    h1 { font-size: 20px; text-align: center; color: #1f4e78; margin-bottom: 16px; }
+
+    /* ===== شاشة الدخول ===== */
+    #loginScreen {
+      max-width: 340px;
+      margin: 60px auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    #loginScreen h2 { text-align: center; color: #1f4e78; margin-top: 0; }
+    #loginScreen input {
+      width: 100%; padding: 12px; margin-bottom: 10px;
+      border-radius: 8px; border: 1px solid #ccc; font-size: 15px;
+    }
+    #loginScreen button {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      background: #1f4e78; color: #fff; font-size: 15px; font-weight: bold; cursor: pointer;
+    }
+    #loginError { color: #b91c1c; font-size: 13px; text-align: center; margin-top: 8px; display:none; }
+
+    /* ===== الأداة الرئيسية ===== */
+    #app { display: none; }
+    #topBar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px; color:#4b5563; }
+    #logoutBtn { background:none; border:none; color:#b91c1c; font-size:13px; cursor:pointer; }
+
+    #dashboard { display:none; margin-bottom:16px; }
+    .stats-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; margin-bottom:14px; }
+    .stat-card { background:#fff; border-radius:12px; padding:12px 14px; box-shadow:0 1px 4px rgba(0,0,0,0.08); }
+    .stat-card .num { font-size:22px; font-weight:bold; color:#1f4e78; }
+    .stat-card .lbl { font-size:12px; color:#6b7280; }
+    #sectorTable { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; margin-bottom:14px; }
+    #sectorTable th { background:#1f4e78; color:#fff; font-size:12px; padding:8px; }
+    #sectorTable td { font-size:12px; padding:8px; text-align:center; border-bottom:1px solid #eee; }
+    #sectorFilter { width:100%; padding:12px; font-size:15px; border-radius:10px; border:1px solid #ccc; margin-bottom:10px; }
+
+    #searchBox {
+      width: 100%; padding: 14px; font-size: 16px;
+      border-radius: 10px; border: 1px solid #ccc; margin-bottom: 14px;
+    }
+    .card {
+      background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); cursor: pointer;
+    }
+    .card h3 { margin: 0 0 4px 0; font-size: 16px; color: #1f4e78; }
+    .card .meta { font-size: 13px; color: #6b7280; }
+    .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 20px; margin-inline-start: 6px; }
+    .badge.boys { background: #dbeafe; color: #1e40af; }
+    .badge.girls { background: #fce7f3; color: #9d174d; }
+    .badge.done { background: #dcfce7; color: #15803d; }
+
+    #detail {
+      position: fixed; top:0; right:0; bottom:0; left:0; background: rgba(0,0,0,0.4);
+      display: none; align-items: flex-end; justify-content: center; z-index: 10;
+    }
+    #detailBox {
+      background: #fff; width: 100%; max-width: 480px; border-radius: 16px 16px 0 0;
+      padding: 20px; max-height: 85vh; overflow-y: auto;
+    }
+    #detailBox h2 { color: #1f4e78; margin-top: 0; }
+    .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .row span:first-child { color: #6b7280; }
+    .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; min-width: 130px; text-align: center; padding: 12px; border-radius: 10px;
+      text-decoration: none; font-weight: bold; font-size: 14px; border: none; cursor: pointer;
+    }
+    .btn.location { background: #1f4e78; color: #fff; }
+    .btn.call-manager { background: #16a34a; color: #fff; }
+    .btn.call-gate { background: #ea580c; color: #fff; }
+    .btn.tbt { background: #7c3aed; color: #fff; }
+    .btn.safety { background: #b91c1c; color: #fff; }
+    .btn.done { background: #16a34a; color: #fff; }
+    .btn.undone { background: #6b7280; color: #fff; }
+    .btn.disabled { background: #e5e7eb; color: #9ca3af; pointer-events: none; }
+    #closeBtn { display: block; margin: 14px auto 0; background: none; border: none; color: #6b7280; font-size: 14px; }
+    #empty, #loading { text-align: center; color: #9ca3af; padding: 30px; }
+    .spinner {
+      display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+      border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite;
+      margin-inline-end: 6px; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة تسجيل الدخول -->
+  <div id="loginScreen">
+    <h2>🔐 تسجيل الدخول</h2>
+    <input id="username" type="text" placeholder="اسم المستخدم">
+    <input id="password" type="password" placeholder="كلمة المرور">
+    <button onclick="doLogin()">دخول</button>
+    <div id="loginError">اسم المستخدم أو كلمة المرور غير صحيحة</div>
+  </div>
+
+  <!-- الأداة -->
+  <div id="app">
+    <h1>🏫 بحث بيانات المدارس</h1>
+    <div id="topBar">
+      <span id="welcomeMsg"></span>
+      <button id="logoutBtn" onclick="logout()">تسجيل خروج</button>
+    </div>
+
+    <div id="dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="num" id="statTotal">-</div><div class="lbl">إجمالي المدارس</div></div>
+        <div class="stat-card"><div class="num" id="statDone">-</div><div class="lbl">تم النزول عليها</div></div>
+        <div class="stat-card"><div class="num" id="statRemaining">-</div><div class="lbl">متبقية</div></div>
+        <div class="stat-card"><div class="num" id="statGate">-</div><div class="lbl">فيها بيانات بواب</div></div>
+      </div>
+      <table id="sectorTable">
+        <thead><tr><th>القطاع</th><th>الإجمالي</th><th>تم</th><th>متبقي</th></tr></thead>
+        <tbody id="sectorTableBody"></tbody>
+      </table>
+    </div>
+
+    <select id="sectorFilter" style="display:none;"></select>
+    <input id="searchBox" type="text" placeholder="ابحث بالاسم / الرقم الوزاري...">
+    <div id="results"><div id="loading">جارِ تحميل البيانات...</div></div>
+  </div>
+
+  <div id="detail">
+    <div id="detailBox"></div>
+  </div>
+
+  <script>
+    let allSchools = [];
+    let currentSector = '';
+    let isAdmin = false;
+    let welcomeName = '';
+
+    function doLogin() {
+      const u = document.getElementById('username').value.trim();
+      const p = document.getElementById('password').value.trim();
+      if (!u || !p) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          currentSector = res.sector;
+          isAdmin = !!res.isAdmin;
+          welcomeName = res.fullName;
+          document.getElementById('loginScreen').style.display = 'none';
+          document.getElementById('app').style.display = 'block';
+          document.getElementById('welcomeMsg').textContent = isAdmin
+            ? 'مرحبًا ' + res.fullName + ' (أدمن)'
+            : 'مرحبًا ' + res.fullName + ' — قطاع ' + res.sector;
+
+          if (isAdmin) {
+            document.getElementById('dashboard').style.display = 'block';
+            loadDashboard();
+          }
+          loadSchools(currentSector);
+        } else {
+          document.getElementById('loginError').style.display = 'block';
+        }
+      }).login(u, p);
+    }
+
+    function logout() {
+      location.reload();
+    }
+
+    function loadDashboard() {
+      google.script.run.withSuccessHandler(function(stats) {
+        document.getElementById('statTotal').textContent = stats.totalSchools;
+        document.getElementById('statDone').textContent = stats.completed;
+        document.getElementById('statRemaining').textContent = stats.remaining;
+        document.getElementById('statGate').textContent = stats.withGate;
+
+        const tbody = document.getElementById('sectorTableBody');
+        tbody.innerHTML = '';
+        Object.keys(stats.bySector).forEach(sector => {
+          const row = stats.bySector[sector];
+          const remaining = row.total - row.completed;
+          tbody.innerHTML += `<tr><td>${sector}</td><td>${row.total}</td><td>${row.completed}</td><td>${remaining}</td></tr>`;
+        });
+
+        setupSectorFilter(stats);
+      }).getDashboardStats();
+    }
+
+    function setupSectorFilter(stats) {
+      const sel = document.getElementById('sectorFilter');
+      sel.style.display = 'block';
+      sel.innerHTML = '<option value="الكل">كل القطاعات</option>';
+      Object.keys(stats.bySector).forEach(sector => {
+        sel.innerHTML += `<option value="${sector}">${sector}</option>`;
+      });
+      sel.addEventListener('change', function() {
+        loadSchools(sel.value);
+      });
+    }
+
+    function loadSchools(sector) {
+      google.script.run.withSuccessHandler(function(data) {
+        allSchools = data;
+        renderList(allSchools);
+      }).getSchoolsBySector(sector);
+    }
+
+    document.getElementById('searchBox').addEventListener('input', function(e) {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) { renderList(allSchools); return; }
+      const filtered = allSchools.filter(s =>
+        String(s['اسم المدرسة']).toLowerCase().includes(q) ||
+        String(s['وزاري']).toLowerCase().includes(q)
+      );
+      renderList(filtered);
+    });
+
+    function renderList(list) {
+      const container = document.getElementById('results');
+      container.innerHTML = '';
+      if (list.length === 0) {
+        container.innerHTML = '<div id="empty">لا توجد نتائج مطابقة</div>';
+        return;
+      }
+      list.slice(0, 100).forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const genderClass = s['بنين/بنات'] === 'بنين' ? 'boys' : 'girls';
+        const doneBadge = s['مكتملة'] ? '<span class="badge done">✅ تم</span>' : '';
+        card.innerHTML = `
+          <h3>${s['اسم المدرسة']} <span class="badge ${genderClass}">${s['بنين/بنات'] || ''}</span> ${doneBadge}</h3>
+          <div class="meta">وزاري: ${s['وزاري']}</div>
+        `;
+        card.onclick = () => showDetail(s);
+        container.appendChild(card);
+      });
+    }
+
+    function showDetail(s) {
+      const box = document.getElementById('detailBox');
+      const hasLoc = s['رابط الموقع'] && String(s['رابط الموقع']).startsWith('http');
+      const hasManagerPhone = s['جوال المدير'];
+      const hasGatePhone = s['جوال البواب'];
+      const waz = s['وزاري'];
+      const safeName = String(s['اسم المدرسة']||'').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+      const safeSector = String(s['القطاع']||'').replace(/'/g,"\\'");
+
+      box.innerHTML = `
+        <h2>${s['اسم المدرسة']}</h2>
+        <div class="row"><span>الرقم الوزاري</span><span>${waz}</span></div>
+        <div class="row"><span>القطاع</span><span>${s['القطاع'] || '-'}</span></div>
+        <div class="row"><span>بنين/بنات</span><span>${s['بنين/بنات'] || '-'}</span></div>
+        <div class="row"><span>اسم المدير</span><span>${s['اسم المدير'] || '-'}</span></div>
+        <div class="row"><span>اسم البواب</span><span>${s['اسم البواب'] || 'غير مسجل'}</span></div>
+
+        <div class="actions">
+          <a class="btn location ${hasLoc ? '' : 'disabled'}" target="_blank"
+             href="${hasLoc ? s['رابط الموقع'] : '#'}">📍 فتح الموقع</a>
+          <a class="btn call-manager ${hasManagerPhone ? '' : 'disabled'}"
+             href="tel:${hasManagerPhone || ''}">📞 اتصال بالمدير</a>
+          <a class="btn call-gate ${hasGatePhone ? '' : 'disabled'}"
+             href="tel:${hasGatePhone || ''}">📞 اتصال بالبواب</a>
+        </div>
+
+        <div class="actions">
+          <button class="btn tbt" onclick="generateDoc('tbt', '${waz}', this)">🧾 نموذج TBT</button>
+          <button class="btn safety" onclick="generateDoc('safety', '${waz}', this)">🦺 نموذج فحص السلامة</button>
+        </div>
+
+        <div class="actions">
+          <label class="btn tbt" style="background:#0891b2;display:flex;align-items:center;justify-content:center;">
+            📷 رفع صورة للمدرسة
+            <input type="file" accept="image/*" capture="environment" style="display:none"
+                   onchange="uploadPhoto(event, '${waz}', '${safeName}')">
+          </label>
+        </div>
+        <div id="uploadStatus" style="font-size:12px;color:#6b7280;text-align:center;margin-top:4px;"></div>
+
+        <div class="actions">
+          <button class="btn ${s['مكتملة'] ? 'undone' : 'done'}" id="visitToggleBtn"
+             onclick="toggleVisited('${waz}', '${safeName}', '${safeSector}', ${!!s['مكتملة']}, this)">
+             ${s['مكتملة'] ? '↩️ إلغاء الإكمال' : '✅ تحديد كمكتملة'}
+          </button>
+        </div>
+
+        <button id="closeBtn" onclick="closeDetail()">إغلاق</button>
+      `;
+      document.getElementById('detail').style.display = 'flex';
+    }
+
+    function toggleVisited(waz, schoolName, sector, isDone, btnEl) {
+      btnEl.disabled = true;
+      if (isDone) {
+        google.script.run.withSuccessHandler(function() {
+          updateLocalStatus(waz, false);
+          btnEl.disabled = false;
+          btnEl.className = 'btn done';
+          btnEl.textContent = '✅ تحديد كمكتملة';
+        }).unmarkSchoolVisited(waz);
+      } else {
+        google.script.run.withSuccessHandler(function() {
+          updateLocalStatus(waz, true);
+          btnEl.disabled = false;
+          btnEl.className = 'btn undone';
+          btnEl.textContent = '↩️ إلغاء الإكمال';
+        }).markSchoolVisited(waz, schoolName, sector, welcomeName, '');
+      }
+    }
+
+    function updateLocalStatus(waz, status) {
+      const idx = allSchools.findIndex(s => String(s['وزاري']).trim() === String(waz).trim());
+      if (idx !== -1) allSchools[idx]['مكتملة'] = status;
+      renderList(allSchools);
+      if (isAdmin) loadDashboard();
+    }
+
+    function uploadPhoto(event, waz, schoolName) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('uploadStatus');
+      statusEl.textContent = 'جارِ رفع الصورة...';
+
+      const reader = new FileReader();
+      reader.onload = function() {
+        const base64 = reader.result.split(',')[1];
+        google.script.run
+          .withSuccessHandler(function() {
+            statusEl.textContent = '✅ تم رفع الصورة بنجاح';
+          })
+          .withFailureHandler(function(err) {
+            statusEl.textContent = '❌ فشل الرفع: ' + err.message;
+          })
+          .uploadSchoolPhoto(base64, file.type, file.name, welcomeName, schoolName);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function generateDoc(type, waz, btnEl) {
+      const original = btnEl.innerHTML;
+      btnEl.innerHTML = '<span class="spinner"></span> جارِ التجهيز...';
+      btnEl.disabled = true;
+
+      const fn = type === 'tbt' ? 'generateTBT' : 'generateSafetyForm';
+      google.script.run
+        .withSuccessHandler(function(url) {
+          btnEl.innerHTML = original;
+          btnEl.disabled = false;
+          window.open(url, '_blank');
+        })
+        .withFailureHandler(function(err) {
+          btnEl.innerHTML = original;
+          btnEl.disabled = false;
+          alert('صار خطأ: ' + err.message);
+        })
+        [fn](waz, isAdmin ? 'الكل' : currentSector, welcomeName);
+    }
+
+    function closeDetail() {
+      document.getElementById('detail').style.display = 'none';
+    }
+    document.getElementById('detail').addEventListener('click', function(e) {
+      if (e.target.id === 'detail') closeDetail();
+    });
+  </script>
+</body>
+</html>
