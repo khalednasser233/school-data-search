@@ -1,0 +1,135 @@
+{
+  "_comment": "مرجع توضيحي لخطوات تدفق Power Automate الموصوف في docs/POWER_AUTOMATE_SUMMARY_FLOW.md. استيراد ملفات Logic App JSON مباشرة غير مدعوم في Power Automate للمستهلكين (make.powerautomate.com)، لذا يُستخدم هذا الملف كمرجع أثناء بناء الخطوات يدوياً داخل الواجهة، وليس للاستيراد الآلي.",
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "submittedAt": { "type": "string" },
+              "contractor": { "type": "string" },
+              "sector": { "type": "string" },
+              "buildingCode": { "type": "string" },
+              "buildingName": { "type": "string" },
+              "technician": { "type": "string" },
+              "visitDate": { "type": "string" },
+              "issuesCount": { "type": "number" },
+              "generalNotes": { "type": "string" },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "num": { "type": "number" },
+                    "system": { "type": "string" },
+                    "item": { "type": "string" },
+                    "severity": { "type": "string" },
+                    "status": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "count": {},
+                    "notes": { "type": "string" },
+                    "hasPhoto": { "type": "boolean" }
+                  }
+                }
+              },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "num": { "type": "number" },
+                    "dataUrl": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "Initialize_itemsSummary": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            { "name": "itemsSummary", "type": "string", "value": "" }
+          ]
+        },
+        "runAfter": {}
+      },
+      "Apply_to_each_item": {
+        "type": "Foreach",
+        "foreach": "@triggerBody()?['items']",
+        "actions": {
+          "Append_to_itemsSummary": {
+            "type": "AppendToStringVariable",
+            "inputs": {
+              "name": "itemsSummary",
+              "value": "@{concat(item()?['num'], ') ', item()?['system'], ' - ', item()?['item'], ' - ', item()?['severity'], ' - ', item()?['status'], ' - ', item()?['reason'], ' - العدد:', string(item()?['count']), ' - ملاحظات: ', item()?['notes'], ' | ')}"
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_itemsSummary": ["Succeeded"]
+        }
+      },
+      "Add_a_row_into_a_table": {
+        "type": "ApiConnection",
+        "_comment": "خطوة Excel Online (Business) - Add a row into a table. Location/Document Library/File/Table تُضبط داخل واجهة Power Automate عند الإضافة.",
+        "inputs": {
+          "table": "التقارير_Table",
+          "file": "تقارير_المعاينة.xlsx",
+          "row": {
+            "submittedAt": "@triggerBody()?['submittedAt']",
+            "contractor": "@triggerBody()?['contractor']",
+            "sector": "@triggerBody()?['sector']",
+            "buildingCode": "@triggerBody()?['buildingCode']",
+            "buildingName": "@triggerBody()?['buildingName']",
+            "technician": "@triggerBody()?['technician']",
+            "visitDate": "@triggerBody()?['visitDate']",
+            "issuesCount": "@triggerBody()?['issuesCount']",
+            "generalNotes": "@triggerBody()?['generalNotes']",
+            "itemsSummary": "@variables('itemsSummary')",
+            "hasAnyPhoto": "@if(greater(length(triggerBody()?['photos']), 0), 'نعم', 'لا')"
+          }
+        },
+        "runAfter": {
+          "Apply_to_each_item": ["Succeeded"]
+        }
+      },
+      "Response": {
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 200,
+          "body": { "result": "تم استقبال التقرير وحفظه بنجاح" }
+        },
+        "runAfter": {
+          "Add_a_row_into_a_table": ["Succeeded"]
+        }
+      },
+      "optionalPhotoUploadStep": {
+        "_comment": "غير مفعّلة افتراضياً. أضِفها بعد Add_a_row_into_a_table إذا احتجت حفظ الصور نفسها كملفات في OneDrive بدل تسجيل hasAnyPhoto فقط.",
+        "type": "Foreach",
+        "foreach": "@triggerBody()?['photos']",
+        "actions": {
+          "Create_file": {
+            "type": "ApiConnection",
+            "_comment": "خطوة Excel/OneDrive Online (Business) - Create file. حوّل item()?['dataUrl'] إلى محتوى ملف عبر إزالة البادئة 'data:image/jpeg;base64,' ثم دالة base64ToBinary، واستخدم item()?['num'] وكود المبنى/تاريخ الزيارة لتسمية الملف.",
+            "inputs": {
+              "folderPath": "/مشروع أداة السلامة المدرسية/صور_المعاينات",
+              "fileName": "@{concat(triggerBody()?['buildingCode'], '_', triggerBody()?['visitDate'], '_', item()?['num'], '.jpg')}",
+              "fileContent": "@base64ToBinary(substring(item()?['dataUrl'], indexOf(item()?['dataUrl'], ','), sub(length(item()?['dataUrl']), indexOf(item()?['dataUrl'], ','))))"
+            }
+          }
+        }
+      }
+    },
+    "outputs": {}
+  }
+}
