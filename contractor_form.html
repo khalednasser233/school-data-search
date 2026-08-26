@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نموذج حصر السلامة - المقاولين</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    direction: rtl;
+    background: #f2f4f7;
+    margin: 0;
+    padding: 16px;
+    color: #1f2937;
+  }
+  h1 { font-size: 20px; text-align: center; color: #1f4e78; margin-bottom: 4px; }
+  .subtitle { text-align: center; color: #6b7280; font-size: 13px; margin-bottom: 16px; }
+
+  .card {
+    background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: #1f4e78; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+
+  label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 4px; margin-top: 10px; }
+  input[type=text], input[type=date], input[type=number], select, textarea {
+    width: 100%; padding: 10px; font-size: 14px; border-radius: 8px; border: 1px solid #ccc;
+    background: #fff; color: #1f2937; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+
+  .group-title {
+    background: #eef2f7; color: #1f4e78; font-weight: bold; font-size: 13px;
+    padding: 8px 10px; border-radius: 8px; margin: 16px 0 8px;
+  }
+  .item-row {
+    border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+  }
+  .item-row .item-text { font-size: 13px; font-weight: bold; color: #1f2937; margin-bottom: 8px; }
+  .item-num { color: #9ca3af; font-weight: normal; }
+  .item-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .item-fields .full { grid-column: 1 / -1; }
+  .item-fields label { margin-top: 4px; font-size: 12px; }
+
+  .status-select.bad { border-color: #b91c1c; background: #fef2f2; }
+  .status-select.ok { border-color: #16a34a; background: #f0fdf4; }
+
+  .summary-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1f4e78; color: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
+    font-size: 14px; position: sticky; top: 8px; z-index: 5;
+  }
+  .summary-bar .count { font-size: 20px; font-weight: bold; }
+
+  button.submit-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 10px;
+    background: #1f4e78; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+  button.submit-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+    border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite;
+    margin-inline-end: 6px; vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #resultMsg {
+    text-align: center; padding: 14px; border-radius: 10px; font-size: 14px; margin-top: 12px; display: none;
+  }
+  #resultMsg.ok { background: #dcfce7; color: #15803d; display: block; }
+  #resultMsg.err { background: #fef2f2; color: #b91c1c; display: block; }
+
+  .required { color: #b91c1c; }
+</style>
+</head>
+<body>
+
+  <h1>🦺 نموذج حصر السلامة - المقاولين</h1>
+  <div class="subtitle">إدارة المرافق المتكاملة للمباني المدرسية</div>
+
+  <div class="summary-bar">
+    <span>عدد الملاحظات (غير مطابق / غير موجود)</span>
+    <span class="count" id="issuesCount">0</span>
+  </div>
+
+  <div class="card">
+    <h2>بيانات الزيارة</h2>
+
+    <label>اسم المقاول <span class="required">*</span></label>
+    <input type="text" id="contractor" required>
+
+    <label>القطاع <span class="required">*</span></label>
+    <input type="text" id="sector" required>
+
+    <label>كود المبنى <span class="required">*</span></label>
+    <input type="text" id="buildingCode" required>
+
+    <label>اسم المبنى <span class="required">*</span></label>
+    <input type="text" id="buildingName" required>
+
+    <label>اسم الفني <span class="required">*</span></label>
+    <input type="text" id="technician" required>
+
+    <label>تاريخ الزيارة <span class="required">*</span></label>
+    <input type="date" id="visitDate" required>
+
+    <label>ملاحظات عامة</label>
+    <textarea id="generalNotes" placeholder="أي ملاحظات إضافية عن الزيارة..."></textarea>
+  </div>
+
+  <div class="card">
+    <h2>بنود الفحص</h2>
+    <div id="itemsContainer"></div>
+  </div>
+
+  <button class="submit-btn" id="submitBtn" onclick="submitForm()">إرسال التقرير</button>
+  <div id="resultMsg"></div>
+
+  <script>
+    // الصق رابط محفز Power Automate هنا (راجع دليل الإعداد، الخطوة الثامنة)
+    const WEBHOOK_URL = "PASTE_YOUR_POWER_AUTOMATE_HTTP_TRIGGER_URL_HERE";
+
+    // نفس بنود نموذج فحص السلامة العامة المستخدم في أداة بحث بيانات المدارس
+    const CHECKLIST = [
+      { cat: "سلامة العاملين والسلامة الإنشائية والمعمارية", rows: [
+        "سلامة الحوائط والأسقف والأرضيات والساحات من التشققات أو التلف أو تسربات المياه أو الكسور",
+        "سلامة الأبواب والنوافذ والزجاج والأقفال والمقابض وسهولة فتحها وإغلاقها",
+        "سلامة السلالم وحواجز الحماية (الدرابزين) والأسوار والبوابات الخارجية",
+        "سلامة المظلات والهياكل المعدنية من أي تلف أو عدم ثبات",
+        "توفر مدخل ومسارات مناسبة وآمنة للأشخاص ذوي الإعاقة",
+        "التزام العاملين بالزي المعتمد ومهمات الوقاية الشخصية",
+      ]},
+      { cat: "السلامة الكهربائية والميكانيكية", rows: [
+        "سلامة لوحات التوزيع الكهربائية وإغلاقها بصورة آمنة",
+        "سلامة المقابس والمفاتيح والتمديدات والأسلاك الكهربائية",
+        "عدم وجود آثار حرارة أو احتراق في الأسلاك والمقابس",
+        "حماية التمديدات والأجهزة الكهربائية من التماس مع الماء والرطوبة",
+      ]},
+      { cat: "سلامة الممرات والسلالم ومسارات الحركة", rows: [
+        "خلو الممرات والسلالم ومسارات الحركة من العوائق",
+        "خلو مسارات الحركة من وحدات التكييف البارزة أو العناصر المنخفضة",
+      ]},
+      { cat: "مخارج الطوارئ واللوحات الإرشادية", rows: [
+        "توفر مخارج الطوارئ وخلوها من العوائق",
+        "توفر علامات واضحة لمخارج الطوارئ ومسارات الإخلاء ونقاط التجمع",
+        "تأمين المواقع المقيدة والمخطرة لمنع الدخول غير المصرح به",
+      ]},
+      { cat: "أنظمة إنذار الحريق والمكافحة والمضخات", rows: [
+        "كفاءة لوحة التحكم الرئيسية لنظام إنذار الحريق",
+        "سلامة وثبات كواشف الحريق ونقاط النداء اليدوي وأجهزة الإنذار",
+        "جاهزية طفايات وصناديق وخراطيم الحريق",
+        "جاهزية مضخات الحريق وضبط لوحاتها على التشغيل التلقائي",
+        "توفر تقارير الصيانة الدورية وتوثيق زيارات مقاول أنظمة الحريق",
+      ]},
+      { cat: "الساحات والمحيط الخارجي والسلامة البيئية", rows: [
+        "نظافة محيط المبنى وخلوه من الحشائش الجافة والمخلفات",
+        "إغلاق وتأمين أغطية الخزانات وغرف التفتيش وثباتها",
+      ]},
+      { cat: "السلامة البيئية والمرافق العامة", rows: [
+        "ملاءمة التهوية ودرجة الحرارة وخلو المبنى من الضوضاء والروائح",
+        "نظافة الفصول والممرات وكافة المرافق",
+      ]},
+      { cat: "أعمال النظافة والمواد الكيميائية", rows: [
+        "تنظيم مواعيد النظافة خارج أوقات الذروة ووضع لوحات أرضية مبللة",
+        "حفظ أدوات ومعدات النظافة في مكان مخصص وآمن",
+        "تخزين المواد الكيميائية والمنظفات في مكان مخصص ومغلق مع توفر SDS",
+      ]},
+      { cat: "المصاعد - عند توفرها", rows: [
+        "سريان شهادة فحص المصعد وتوفر سجل الصيانة الدورية",
+        "سلامة تشغيل أبواب المصعد واستقرار الكابينة وعمل جرس الطوارئ",
+      ]},
+    ];
+
+    const NON_CONFORMING_STATUSES = ["غير مطابق", "غير موجود"];
+
+    let itemState = []; // { num, system, item, severity, status, reason, count, notes, hasPhoto, dataUrl }
+
+    function buildItems() {
+      const container = document.getElementById('itemsContainer');
+      let num = 1;
+      let html = '';
+      CHECKLIST.forEach(group => {
+        html += `<div class="group-title">${group.cat}</div>`;
+        group.rows.forEach(text => {
+          const n = num++;
+          itemState.push({ num: n, system: group.cat, item: text, severity: '', status: 'مطابق', reason: '', count: '', notes: '', hasPhoto: false, dataUrl: '' });
+          html += `
+          <div class="item-row" data-num="${n}">
+            <div class="item-text"><span class="item-num">${n}.</span> ${text}</div>
+            <div class="item-fields">
+              <div>
+                <label>الحالة</label>
+                <select class="status-select ok" data-field="status" onchange="onFieldChange(${n}, this)">
+                  <option value="مطابق">مطابق</option>
+                  <option value="غير مطابق">غير مطابق</option>
+                  <option value="غير موجود">غير موجود</option>
+                  <option value="لا ينطبق">لا ينطبق</option>
+                </select>
+              </div>
+              <div>
+                <label>مستوى الخطورة</label>
+                <select data-field="severity" onchange="onFieldChange(${n}, this)">
+                  <option value="">-</option>
+                  <option value="منخفض">منخفض</option>
+                  <option value="متوسط">متوسط</option>
+                  <option value="عالي">عالي</option>
+                </select>
+              </div>
+              <div class="full">
+                <label>سبب الحالة</label>
+                <input type="text" data-field="reason" oninput="onFieldChange(${n}, this)">
+              </div>
+              <div>
+                <label>العدد</label>
+                <input type="number" min="0" data-field="count" oninput="onFieldChange(${n}, this)">
+              </div>
+              <div>
+                <label>صورة (اختياري)</label>
+                <input type="file" accept="image/*" capture="environment" data-field="photo" onchange="onPhotoChange(${n}, this)">
+              </div>
+              <div class="full">
+                <label>ملاحظات</label>
+                <input type="text" data-field="notes" oninput="onFieldChange(${n}, this)">
+              </div>
+            </div>
+          </div>`;
+        });
+      });
+      container.innerHTML = html;
+    }
+
+    function getItem(num) {
+      return itemState.find(i => i.num === num);
+    }
+
+    function onFieldChange(num, el) {
+      const item = getItem(num);
+      const field = el.dataset.field;
+      item[field] = el.value;
+      if (field === 'status') {
+        el.classList.toggle('bad', NON_CONFORMING_STATUSES.includes(el.value));
+        el.classList.toggle('ok', !NON_CONFORMING_STATUSES.includes(el.value));
+        updateIssuesCount();
+      }
+    }
+
+    function updateIssuesCount() {
+      const count = itemState.filter(i => NON_CONFORMING_STATUSES.includes(i.status)).length;
+      document.getElementById('issuesCount').textContent = count;
+      return count;
+    }
+
+    function onPhotoChange(num, input) {
+      const file = input.files && input.files[0];
+      const item = getItem(num);
+      if (!file) {
+        item.hasPhoto = false;
+        item.dataUrl = '';
+        return;
+      }
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = e => {
+        img.onload = () => {
+          const maxW = 900;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          item.dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+          item.hasPhoto = true;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showResult(ok, message) {
+      const el = document.getElementById('resultMsg');
+      el.className = ok ? 'ok' : 'err';
+      el.textContent = message;
+    }
+
+    async function submitForm() {
+      const contractor = document.getElementById('contractor').value.trim();
+      const sector = document.getElementById('sector').value.trim();
+      const buildingCode = document.getElementById('buildingCode').value.trim();
+      const buildingName = document.getElementById('buildingName').value.trim();
+      const technician = document.getElementById('technician').value.trim();
+      const visitDate = document.getElementById('visitDate').value;
+      const generalNotes = document.getElementById('generalNotes').value.trim();
+
+      if (!contractor || !sector || !buildingCode || !buildingName || !technician || !visitDate) {
+        showResult(false, 'الرجاء تعبئة جميع الحقول المطلوبة (المقاول، القطاع، كود المبنى، اسم المبنى، الفني، تاريخ الزيارة).');
+        return;
+      }
+      if (WEBHOOK_URL.indexOf('PASTE_YOUR_POWER_AUTOMATE') === 0 || WEBHOOK_URL.includes('PASTE_YOUR_POWER_AUTOMATE')) {
+        showResult(false, 'لم يتم ضبط رابط الاستقبال بعد. راجع دليل إعداد Power Automate (الخطوة الثامنة).');
+        return;
+      }
+
+      const issuesCount = updateIssuesCount();
+      const payload = {
+        submittedAt: new Date().toISOString(),
+        contractor, sector, buildingCode, buildingName, technician, visitDate,
+        issuesCount,
+        generalNotes,
+        items: itemState.map(i => ({
+          num: i.num, system: i.system, item: i.item, severity: i.severity,
+          status: i.status, reason: i.reason, count: i.count, notes: i.notes,
+          hasPhoto: i.hasPhoto,
+        })),
+        photos: itemState.filter(i => i.hasPhoto).map(i => ({ num: i.num, dataUrl: i.dataUrl })),
+      };
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> جارٍ الإرسال...';
+      document.getElementById('resultMsg').style.display = 'none';
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showResult(true, 'تم إرسال التقرير بنجاح.');
+      } catch (err) {
+        showResult(false, 'تعذّر إرسال التقرير. تحقق من الاتصال بالإنترنت ومن رابط الاستقبال، ثم حاول مجدداً. (' + err.message + ')');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'إرسال التقرير';
+      }
+    }
+
+    buildItems();
+  </script>
+</body>
+</html>
