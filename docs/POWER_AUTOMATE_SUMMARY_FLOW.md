@@ -108,4 +108,4 @@ concat(item()?['num'], ') ', item()?['system'], ' - ', item()?['item'], ' - ', i
 
 ## ملاحظة حول الصور (photos)
 
-حالياً الـ flow لا يحفظ الصور نفسها (base64 dataUrl) في مكان منفصل — فقط يسجّل هل يوجد صور أم لا. إذا احتجت حفظ الصور كملفات في OneDrive، أضف خطوة Apply to each على `photos` مع Create file (تحويل dataUrl إلى محتوى الملف) — راجع `optionalPhotoUploadStep` في `flow_definition.json` كمرجع لشكل هذه الخطوة.
+حالياً الـ flow لا يحفظ الصور نفسها (base64 dataUrl) في مكان منفصل — فقط يسجّل هل يوجد صور أم لا. إذا احتجت حفظ الصور كملفات في OneDrive، أضف خطوة Apply to each على `photos` مع Create file (تحويل dataUrl إلى محتوى الملف عبر إزالة البادئة `data:image/jpeg;base64,` ثم `base64ToBinary`).

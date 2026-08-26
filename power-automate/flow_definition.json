@@ -1,5 +1,4 @@
 {
-  "_comment": "مرجع توضيحي لخطوات تدفق Power Automate الموصوف في docs/POWER_AUTOMATE_SUMMARY_FLOW.md. استيراد ملفات Logic App JSON مباشرة غير مدعوم في Power Automate للمستهلكين (make.powerautomate.com)، لذا يُستخدم هذا الملف كمرجع أثناء بناء الخطوات يدوياً داخل الواجهة، وليس للاستيراد الآلي.",
   "definition": {
     "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
     "contentVersion": "1.0.0.0",
@@ -57,7 +56,11 @@
         "type": "InitializeVariable",
         "inputs": {
           "variables": [
-            { "name": "itemsSummary", "type": "string", "value": "" }
+            {
+              "name": "itemsSummary",
+              "type": "string",
+              "value": ""
+            }
           ]
         },
         "runAfter": {}
@@ -66,7 +69,7 @@
         "type": "Foreach",
         "foreach": "@triggerBody()?['items']",
         "actions": {
-          "Append_to_itemsSummary": {
+          "Append_line": {
             "type": "AppendToStringVariable",
             "inputs": {
               "name": "itemsSummary",
@@ -79,23 +82,29 @@
         }
       },
       "Add_a_row_into_a_table": {
-        "type": "ApiConnection",
-        "_comment": "خطوة Excel Online (Business) - Add a row into a table. Location/Document Library/File/Table تُضبط داخل واجهة Power Automate عند الإضافة.",
+        "type": "OpenApiConnection",
         "inputs": {
-          "table": "التقارير_Table",
-          "file": "تقارير_المعاينة.xlsx",
-          "row": {
-            "submittedAt": "@triggerBody()?['submittedAt']",
-            "contractor": "@triggerBody()?['contractor']",
-            "sector": "@triggerBody()?['sector']",
-            "buildingCode": "@triggerBody()?['buildingCode']",
-            "buildingName": "@triggerBody()?['buildingName']",
-            "technician": "@triggerBody()?['technician']",
-            "visitDate": "@triggerBody()?['visitDate']",
-            "issuesCount": "@triggerBody()?['issuesCount']",
-            "generalNotes": "@triggerBody()?['generalNotes']",
-            "itemsSummary": "@variables('itemsSummary')",
-            "hasAnyPhoto": "@if(greater(length(triggerBody()?['photos']), 0), 'نعم', 'لا')"
+          "host": {
+            "connectionName": "shared_excelonlinebusiness",
+            "operationId": "AddRow",
+            "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+          },
+          "parameters": {
+            "source": "me",
+            "drive": "OneDrive",
+            "file": "/تقارير_المعاينة.xlsx",
+            "table": "التقارير_Table",
+            "item/submittedAt": "@triggerBody()?['submittedAt']",
+            "item/contractor": "@triggerBody()?['contractor']",
+            "item/sector": "@triggerBody()?['sector']",
+            "item/buildingCode": "@triggerBody()?['buildingCode']",
+            "item/buildingName": "@triggerBody()?['buildingName']",
+            "item/technician": "@triggerBody()?['technician']",
+            "item/visitDate": "@triggerBody()?['visitDate']",
+            "item/issuesCount": "@triggerBody()?['issuesCount']",
+            "item/generalNotes": "@triggerBody()?['generalNotes']",
+            "item/itemsSummary": "@variables('itemsSummary')",
+            "item/hasAnyPhoto": "@if(greater(length(triggerBody()?['photos']), 0), 'نعم', 'لا')"
           }
         },
         "runAfter": {
@@ -107,26 +116,12 @@
         "kind": "Http",
         "inputs": {
           "statusCode": 200,
-          "body": { "result": "تم استقبال التقرير وحفظه بنجاح" }
+          "body": {
+            "result": "تم استقبال التقرير وحفظه بنجاح"
+          }
         },
         "runAfter": {
           "Add_a_row_into_a_table": ["Succeeded"]
-        }
-      },
-      "optionalPhotoUploadStep": {
-        "_comment": "غير مفعّلة افتراضياً. أضِفها بعد Add_a_row_into_a_table إذا احتجت حفظ الصور نفسها كملفات في OneDrive بدل تسجيل hasAnyPhoto فقط.",
-        "type": "Foreach",
-        "foreach": "@triggerBody()?['photos']",
-        "actions": {
-          "Create_file": {
-            "type": "ApiConnection",
-            "_comment": "خطوة Excel/OneDrive Online (Business) - Create file. حوّل item()?['dataUrl'] إلى محتوى ملف عبر إزالة البادئة 'data:image/jpeg;base64,' ثم دالة base64ToBinary، واستخدم item()?['num'] وكود المبنى/تاريخ الزيارة لتسمية الملف.",
-            "inputs": {
-              "folderPath": "/مشروع أداة السلامة المدرسية/صور_المعاينات",
-              "fileName": "@{concat(triggerBody()?['buildingCode'], '_', triggerBody()?['visitDate'], '_', item()?['num'], '.jpg')}",
-              "fileContent": "@base64ToBinary(substring(item()?['dataUrl'], indexOf(item()?['dataUrl'], ','), sub(length(item()?['dataUrl']), indexOf(item()?['dataUrl'], ','))))"
-            }
-          }
         }
       }
     },
